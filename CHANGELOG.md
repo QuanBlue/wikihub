@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.5.0] - 2026-12-30
+
+### Added
+- **Integration / Service API Tokens**: System administrators can now create, inspect, and revoke scoped `whk_...` service API tokens under **Administration → API Tokens** (`/admin/api-tokens`, stored as SHA-256 hashes, shown once on creation, with optional expiry, `read` / `write` scope, and per-Space allowlists).
+- **Dedicated `/api/v1/integration/*` Endpoints**: External platforms such as InfraPlot can authenticate solely with `Authorization: Bearer whk_...` to query allowed spaces (`GET /api/v1/integration/me`), list or search space pages and subtrees (`GET /api/v1/integration/spaces/{key}/pages`), read page content (`GET /api/v1/integration/spaces/{key}/pages/{slug}`, `GET /api/v1/integration/pages/{page_id}`), and create pages (`POST /api/v1/integration/spaces/{key}/pages` for write-scoped tokens), strictly isolated from admin, user, chat, backup, and NAS routes.
+
 ## [0.4.4] - 2026-12-30
 
 ### Fixed
@@ -326,7 +332,8 @@ Initial tagged release of WikiHub.
 - **Security & Administration**: Argon2id passwords, rotating JWT refresh tokens, TOTP 2FA with recovery codes, granular RBAC with Effective Permissions, audited admin impersonation, audit logs, scheduled resumable backups, server/container monitor, usage statistics, SMTP mail, issue tracker, custom themes, sign-in page editor, system announcements, and seasonal/welcome effects.
 - **Deployment & Distribution**: Docker Compose (`scripts/run.sh`, `docker-compose.release.yml`), prebuilt GHCR container images, Kubernetes Helm chart (`deploy/helm/wiki-hub`) published to GHCR OCI for Artifact Hub, and GitHub Wiki automation (`docs/wiki/`).
 
-[Unreleased]: https://github.com/QuanBlue/wikihub/compare/v0.4.4...HEAD
+[Unreleased]: https://github.com/QuanBlue/wikihub/compare/v0.5.0...HEAD
+[0.5.0]: https://github.com/QuanBlue/wikihub/compare/v0.4.4...v0.5.0
 [0.4.4]: https://github.com/QuanBlue/wikihub/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/QuanBlue/wikihub/compare/v0.4.1...v0.4.3
 [0.4.1]: https://github.com/QuanBlue/wikihub/compare/v0.4.0...v0.4.1
