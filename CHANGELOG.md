@@ -7,6 +7,12 @@ and this project adheres to [Semantic Versioning](https://semver.org/spec/v2.0.0
 
 ## [Unreleased]
 
+## [0.4.4] - 2026-12-30
+
+### Fixed
+- **Automatic Redirect to Login on Session Expiry**: When a session expires or is signed out, protected pages now automatically redirect to `/login` without needing a manual page refresh. WikiHub checks session validity using `session_expires_at` from `GET /api/v1/auth/me`, on tab focus/visibility/reconnect, on authenticated `401` and real-time revocation signals, and across open tabs, clearing cached workspace data and showing a session-expired notice while preserving the return destination (`?next=...`).
+- **Administrator Emails Arriving Empty**: WikiHub emails could still show as an empty coloured header bar in some company webmail. Emails no longer set a font on each part of the message, which is what the lost parts had in common, so the text stays even when a strict filter is in place.
+
 ## [0.4.3] - 2026-12-25
 
 Replaces 0.4.2, whose release build failed and was never published in full.
@@ -320,7 +326,8 @@ Initial tagged release of WikiHub.
 - **Security & Administration**: Argon2id passwords, rotating JWT refresh tokens, TOTP 2FA with recovery codes, granular RBAC with Effective Permissions, audited admin impersonation, audit logs, scheduled resumable backups, server/container monitor, usage statistics, SMTP mail, issue tracker, custom themes, sign-in page editor, system announcements, and seasonal/welcome effects.
 - **Deployment & Distribution**: Docker Compose (`scripts/run.sh`, `docker-compose.release.yml`), prebuilt GHCR container images, Kubernetes Helm chart (`deploy/helm/wiki-hub`) published to GHCR OCI for Artifact Hub, and GitHub Wiki automation (`docs/wiki/`).
 
-[Unreleased]: https://github.com/QuanBlue/wikihub/compare/v0.4.3...HEAD
+[Unreleased]: https://github.com/QuanBlue/wikihub/compare/v0.4.4...HEAD
+[0.4.4]: https://github.com/QuanBlue/wikihub/compare/v0.4.3...v0.4.4
 [0.4.3]: https://github.com/QuanBlue/wikihub/compare/v0.4.1...v0.4.3
 [0.4.1]: https://github.com/QuanBlue/wikihub/compare/v0.4.0...v0.4.1
 [0.4.0]: https://github.com/QuanBlue/wikihub/compare/v0.3.18...v0.4.0

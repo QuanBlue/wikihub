@@ -35,4 +35,4 @@
 
 ---
 
-Current release: [**v0.4.3**](https://github.com/QuanBlue/wikihub/releases/tag/v0.4.3)
+Current release: [**v0.4.4**](https://github.com/QuanBlue/wikihub/releases/tag/v0.4.4)
