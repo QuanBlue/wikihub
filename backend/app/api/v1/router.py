@@ -13,6 +13,7 @@ from app.api.v1 import (
     admin_monitor,
     admin_stats,
     ai,
+    api_tokens,
     attachments,
     audit_logs,
     auth,
@@ -82,6 +83,8 @@ api_router.include_router(export_render.router)
 api_router.include_router(templates.router)
 api_router.include_router(templates.space_router)
 api_router.include_router(templates.page_router)
+api_router.include_router(api_tokens.admin_router)
+api_router.include_router(api_tokens.integration_router)
 
 # Registered in later phases:
 #   groups, roles, revisions,

@@ -179,6 +179,7 @@ describe("Sidebar mail entries", () => {
       "Audit logs",
       "Settings",
       "Mailboxes",
+      "API Tokens",
       "AI assistant",
       "Storage",
       "Backup",

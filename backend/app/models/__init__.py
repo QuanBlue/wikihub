@@ -12,6 +12,7 @@ from app.models.ai_embedding_settings import AiEmbeddingSettings
 from app.models.ai_question import AiQuestionGap
 from app.models.ai_skill import AiSkill
 from app.models.ai_web_search_settings import AiWebSearchSettings
+from app.models.api_token import ApiToken
 from app.models.attachment import PageAttachment
 from app.models.attachment_text import AttachmentText
 from app.models.audit import AuditAction, AuditLog
@@ -87,6 +88,7 @@ __all__ = [
     "AiSkill",
     "AiUsage",
     "AiWebSearchSettings",
+    "ApiToken",
     "AttachmentText",
     "AuditAction",
     "AuditLog",

@@ -245,6 +245,7 @@ export const en = {
     dragToResize: "Drag to resize sidebar",
     inbox: "Requests",
     mail: "Mailboxes",
+    apiTokens: "API Tokens",
     ai: "AI assistant",
     issues: "Issues",
     statistics: "Statistics",

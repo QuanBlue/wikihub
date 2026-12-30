@@ -223,6 +223,7 @@ export const vi: Dictionary = {
     "dragToResize": "Kéo để đổi độ rộng thanh bên",
     "inbox": "Yêu cầu",
     "mail": "Hộp thư quản trị",
+    "apiTokens": "API Tokens",
     "ai": "Trợ lý AI",
     "issues": "Issue",
     "statistics": "Thống kê",

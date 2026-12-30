@@ -85,6 +85,9 @@ class AuditAction(StrEnum):
     template_updated = "template_updated"
     template_deleted = "template_deleted"
 
+    api_token_created = "api_token_created"  # noqa: S105
+    api_token_revoked = "api_token_revoked"  # noqa: S105
+
 
 class AuditLog(UUIDPrimaryKeyMixin, Base):
     __tablename__ = "audit_logs"

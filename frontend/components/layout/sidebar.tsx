@@ -13,6 +13,7 @@ import {
   History,
   Home,
   Inbox,
+  KeyRound,
   Layers,
   LayoutGrid,
   LayoutTemplate,
@@ -180,6 +181,12 @@ const ADMIN_NAV: NavItem[] = [
     href: "/admin/mail",
     labelKey: "nav.mail",
     icon: Mail,
+    permission: "settings",
+  },
+  {
+    href: "/admin/api-tokens",
+    labelKey: "nav.apiTokens",
+    icon: KeyRound,
     permission: "settings",
   },
   {
