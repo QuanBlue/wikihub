@@ -66,10 +66,7 @@ class TestRequestNotification:
         assert "Acme Docs" in html
         # The heading, with the requester's own name set apart in the brand colour.
         assert "New account request from " in html
-        assert (
-            f'<span style="font-family:{templates._FONT};color:#16a34a;">Thanh Quân</span></h1>'
-            in html
-        )
+        assert '<span style="color:#16a34a;">Thanh Quân</span></h1>' in html
         assert 'href="mailto:quan@example.org"' in html
         assert "as typed, not verified" in html
         assert "Best regards," in html and "Acme Docs notifications" in html
@@ -83,11 +80,8 @@ class TestRequestNotification:
     ) -> None:
         _text, html = _notification(name="Alice")
 
-        assert f'<span style="font-family:{templates._FONT};color:#216fc0;">Alice</span>' in html
-        assert (
-            f'<span style="font-family:{templates._FONT};color:#216fc0;">New account request'
-            not in html
-        )
+        assert '<span style="color:#216fc0;">Alice</span>' in html
+        assert '<span style="color:#216fc0;">New account request' not in html
 
     def test_a_name_that_repeats_a_word_in_the_heading_is_still_highlighted_once(
         self,
@@ -96,10 +90,7 @@ class TestRequestNotification:
         # only the trailing occurrence, the actual name, must be coloured.
         _text, html = _notification(name="request")
 
-        assert (
-            html.count(f'<span style="font-family:{templates._FONT};color:#216fc0;">request</span>')
-            == 1
-        )
+        assert html.count('<span style="color:#216fc0;">request</span>') == 1
 
     def test_the_text_alternative_says_the_same_things(self) -> None:
         text, _html = _notification()
@@ -310,6 +301,14 @@ class TestStrictMailFilters:
         assert styles
         offenders = [s for s in styles if "'" in s or "&#x27;" in s or "&quot;" in s]
         assert offenders == []
+
+    @pytest.mark.parametrize("html", _every_template())
+    def test_no_inline_style_names_a_font(self, html: str) -> None:
+        # Dropping the quotes was not enough of a guarantee: what the lost
+        # elements had in common was the inline `font-family` itself.
+        body = html.split("</head>", 1)[1]
+        assert "font-family" not in body
+        assert "font-family" in html.split("</head>", 1)[0]
 
 
 class TestRemainingBranches:

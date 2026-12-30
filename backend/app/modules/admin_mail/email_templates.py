@@ -8,7 +8,7 @@ The HTML follows the application's own look - the same neutral surfaces, text
 colours and rounded card as the pages, with the workspace's brand colour on the
 header, links and button - so it reads as part of WikiHub rather than as a stray
 system mail. It is built the way email clients require: tables and inline styles
-(no stylesheet, no images that could be blocked, no scripts), and a plain-text
+(nothing depends on a stylesheet, no images that could be blocked, no scripts), and a plain-text
 alternative for clients that will not show it.
 
 Every value that came from a person is escaped before it reaches the markup.
@@ -26,15 +26,17 @@ _SURFACE = "#ffffff"
 _BORDER = "#e2e5eb"
 _TEXT = "#161b24"
 _MUTED = "#6b7484"
-# No quotes anywhere in these stacks (multi-word family names are valid CSS
-# unquoted). Some corporate mail filters treat a quote inside a `style`
-# attribute as an injection attempt and drop the *whole element with its
-# content*: seen first-hand, a password-reset email arrived as nothing but an
-# empty header bar - the logo, site name, card and footer, every element whose
-# style carried `'Segoe UI'`, gone - while Gmail showed the same message intact.
-# `test_no_style_attribute_contains_a_quote` keeps it that way.
-_FONT = "-apple-system,BlinkMacSystemFont,Segoe UI,Roboto,Helvetica Neue,Arial,Noto Sans,sans-serif"
-_MONO = "SFMono-Regular,Consolas,Liberation Mono,Menlo,monospace"
+# Fonts are named only in this `<head>` stylesheet, never in a `style` attribute.
+# A corporate webmail drops every element whose inline style has a
+# `font-family`, *with its content*: a password-reset email arrived as nothing
+# but an empty header bar. The header cell and the card cell carry the same
+# kind of style except for that one property, and only the card was lost. A
+# client that ignores the stylesheet falls back to its own font and keeps the
+# text. `test_no_inline_style_names_a_font` keeps it that way.
+_STYLESHEET = (
+    "<style>body,table,td,p,h1,div,span,a{font-family:Arial,Helvetica,sans-serif}"
+    "code{font-family:Consolas,Menlo,monospace}</style>"
+)
 
 # The brand palettes the admin can choose in Theme & Branding: the 600 shade
 # (buttons, links, header), the 700 (hover/dark) and the 50 (tint).
@@ -153,8 +155,7 @@ def _e(value: str) -> str:
 
 def _paragraph_html(text: str) -> str:
     return (
-        f'<p style="margin:0 0 10px;font-family:{_FONT};font-size:14px;line-height:22px;'
-        f'color:{_TEXT};">{_e(text)}</p>'
+        f'<p style="margin:0 0 10px;font-size:14px;line-height:22px;color:{_TEXT};">{_e(text)}</p>'
     )
 
 
@@ -164,20 +165,19 @@ def _rows_html(rows: list[Row], brand: Brand) -> str:
         value = _e(row.value)
         if row.href:
             value = (
-                f'<a href="{_e(row.href)}" style="font-family:{_FONT};color:{brand.primary};'
+                f'<a href="{_e(row.href)}" style="color:{brand.primary};'
                 f'text-decoration:none;">{value}</a>'
             )
         note = (
-            f'<span style="margin-left:8px;font-family:{_FONT};font-size:12px;color:{_MUTED};">'
-            f"{_e(row.note)}</span>"
+            f'<span style="margin-left:8px;font-size:12px;color:{_MUTED};">{_e(row.note)}</span>'
             if row.note
             else ""
         )
         border = "" if index == len(rows) - 1 else f"border-bottom:1px solid {_BORDER};"
         cells.append(
             f'<tr><td valign="top" width="110" style="padding:6px 12px 6px 0;{border}'
-            f'font-family:{_FONT};font-size:13px;line-height:20px;color:{_MUTED};">{_e(row.label)}</td>'
-            f'<td valign="top" style="padding:6px 0;{border}font-family:{_FONT};font-size:14px;'
+            f'font-size:13px;line-height:20px;color:{_MUTED};">{_e(row.label)}</td>'
+            f'<td valign="top" style="padding:6px 0;{border}font-size:14px;'
             f'line-height:20px;color:{_TEXT};">{value}{note}</td></tr>'
         )
     return (
@@ -189,10 +189,10 @@ def _rows_html(rows: list[Row], brand: Brand) -> str:
 
 def _credentials_html(rows: list[Row], brand: Brand) -> str:
     lines = "".join(
-        f'<tr><td style="padding:4px 0;font-family:{_FONT};font-size:13px;color:{_MUTED};" '
+        f'<tr><td style="padding:4px 0;font-size:13px;color:{_MUTED};" '
         f'width="130">{_e(row.label)}</td>'
-        f'<td style="padding:4px 0;font-family:{_MONO};font-size:15px;font-weight:600;'
-        f'color:{_TEXT};">{_e(row.value)}</td></tr>'
+        f'<td style="padding:4px 0;font-size:15px;font-weight:600;color:{_TEXT};">'
+        f'<code style="font-size:15px;">{_e(row.value)}</code></td></tr>'
         for row in rows
     )
     return (
@@ -241,7 +241,7 @@ def _icon_html(brand: Brand, *, size: int, invert: bool) -> str:
         f'cellspacing="0" style="width:{size}px;height:{size}px;"><tr>'
         f'<td align="center" valign="middle" width="{size}" height="{size}" '
         f'bgcolor="{box_bg}" style="background:{box_bg};border-radius:{radius}px;'
-        f"font-family:{_FONT};font-size:{font_size}px;font-weight:700;line-height:1;"
+        f"font-size:{font_size}px;font-weight:700;line-height:1;"
         f'color:{text_color};">{_e(brand.initial)}</td></tr></table>'
     )
 
@@ -251,14 +251,14 @@ def _logo_html(brand: Brand) -> str:
     return (
         f'<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
         f'<td width="28" height="28">{_icon_html(brand, size=28, invert=True)}</td>'
-        f'<td style="padding-left:9px;font-family:{_FONT};font-size:15px;font-weight:700;'
+        f'<td style="padding-left:9px;font-size:15px;font-weight:700;'
         f'letter-spacing:-0.01em;color:#ffffff;">{_e(brand.site_name)}</td></tr></table>'
     )
 
 
 def _title_html(brand: Brand, content: EmailContent) -> str:
     open_tag = (
-        f'<h1 style="margin:0 0 10px;font-family:{_FONT};font-size:20px;line-height:28px;'
+        '<h1 style="margin:0 0 10px;font-size:20px;line-height:28px;'
         "font-weight:700;letter-spacing:-0.01em;"
     )
     highlight = content.title_highlight
@@ -266,7 +266,7 @@ def _title_html(brand: Brand, content: EmailContent) -> str:
         prefix = content.title[: -len(highlight)]
         return (
             f'{open_tag}color:{_TEXT};">{_e(prefix)}'
-            f'<span style="font-family:{_FONT};color:{brand.primary};">{_e(highlight)}</span></h1>'
+            f'<span style="color:{brand.primary};">{_e(highlight)}</span></h1>'
         )
     return f'{open_tag}color:{_TEXT};">{_e(content.title)}</h1>'
 
@@ -281,7 +281,7 @@ def _render_html(brand: Brand, content: EmailContent) -> str:
         parts.append(_credentials_html(content.credentials, brand))
     if content.quote is not None:
         label = (
-            f'<div style="margin:0 0 6px;font-family:{_FONT};font-size:12px;font-weight:600;'
+            f'<div style="margin:0 0 6px;font-size:12px;font-weight:600;'
             f'color:{_MUTED};">{_e(content.quote_label)}</div>'
             if content.quote_label
             else ""
@@ -289,12 +289,12 @@ def _render_html(brand: Brand, content: EmailContent) -> str:
         body = _e(content.quote).replace("\n", "<br>")
         parts.append(
             f'{label}<div style="margin:0 0 14px;padding:10px 14px;background:{_BACKGROUND};'
-            f"border-radius:8px;font-family:{_FONT};font-size:14px;line-height:22px;"
+            f"border-radius:8px;font-size:14px;line-height:22px;"
             f'color:{_TEXT};">{body}</div>'
         )
     if content.notice:
         parts.append(
-            f'<p style="margin:0 0 12px;font-family:{_FONT};font-size:12px;line-height:18px;'
+            f'<p style="margin:0 0 12px;font-size:12px;line-height:18px;'
             f'color:{_MUTED};">{_e(content.notice)}</p>'
         )
     if content.button:
@@ -313,7 +313,7 @@ def _render_html(brand: Brand, content: EmailContent) -> str:
             f'<tr><td bgcolor="{brand.primary}" style="background:{brand.primary};'
             f'border-radius:8px;">'
             f'<a href="{_e(url)}" style="display:inline-block;padding:9px 21px;'
-            f"font-family:{_FONT};font-size:14px;"
+            f"font-size:14px;"
             f"font-weight:700;line-height:20px;color:#ffffff;text-decoration:none;"
             f"border-radius:8px;background:{brand.primary};"
             f'border:1px solid {brand.dark};">{_e(label)}</a></td></tr></table>'
@@ -321,14 +321,14 @@ def _render_html(brand: Brand, content: EmailContent) -> str:
         # Plain-text fallback right under it: some webmail clients drop the
         # whole button table, leaving nothing to click.
         parts.append(
-            f'<p style="margin:-6px 0 14px;font-family:{_FONT};font-size:12px;'
+            f'<p style="margin:-6px 0 14px;font-size:12px;'
             f'line-height:18px;color:{_MUTED};word-break:break-all;">'
             f'Button not showing? <a href="{_e(url)}" style="color:{brand.primary};">'
             f"{_e(url)}</a></p>"
         )
     if content.closing:
         parts.append(
-            f'<p style="margin:0 0 4px;font-family:{_FONT};font-size:12px;line-height:18px;'
+            f'<p style="margin:0 0 4px;font-size:12px;line-height:18px;'
             f'color:{_MUTED};">{_e(content.closing)}</p>'
         )
     parts.append(_signature_html(brand, content.signature))
@@ -353,9 +353,9 @@ def _render_html(brand: Brand, content: EmailContent) -> str:
         '<meta name="viewport" content="width=device-width,initial-scale=1">'
         '<meta name="color-scheme" content="light">'
         '<meta name="supported-color-schemes" content="light">'
-        f"<title>{_e(content.title)}</title></head>"
+        f"<title>{_e(content.title)}</title>{_STYLESHEET}</head>"
         f'<body bgcolor="{page}" style="margin:0;padding:0;background:{page};'
-        f'font-family:{_FONT};">'
+        f'">'
         # Shown next to the subject in the inbox list, hidden in the message.
         f'<div style="display:none;max-height:0;overflow:hidden;opacity:0;color:{page};">'
         f"{_e(content.preheader)}</div>"
@@ -379,8 +379,8 @@ def _render_html(brand: Brand, content: EmailContent) -> str:
         f'border-radius:12px 12px 0 0;padding:16px 24px;">{logo}</td></tr>'
         f'<tr><td bgcolor="{_SURFACE}" style="background:{_SURFACE};'
         f"border-radius:0 0 12px 12px;padding:22px 24px 18px;"
-        f'font-family:{_FONT};">{card}</td></tr>'
-        f'<tr><td align="center" style="padding:12px 8px 0;font-family:{_FONT};font-size:12px;'
+        f'">{card}</td></tr>'
+        f'<tr><td align="center" style="padding:12px 8px 0;font-size:12px;'
         f'line-height:18px;color:{_MUTED};text-align:center;">{_e(content.footer)}</td></tr></table>'
         "</td></tr></table></body></html>"
     )
@@ -399,7 +399,7 @@ def _signature_html(brand: Brand, signature: Signature | None) -> str:
         rows.append(
             (
                 "Email",
-                f'<a href="mailto:{_e(signature.email)}" style="font-family:{_FONT};'
+                f'<a href="mailto:{_e(signature.email)}" style="'
                 f'color:{_TEXT};text-decoration:none;">{_e(signature.email)}</a>',
             )
         )
@@ -408,12 +408,12 @@ def _signature_html(brand: Brand, signature: Signature | None) -> str:
         rows.append(
             (
                 "Web",
-                f'<a href="{_e(signature.url)}" style="font-family:{_FONT};color:{_TEXT};'
+                f'<a href="{_e(signature.url)}" style="color:{_TEXT};'
                 f'text-decoration:none;">{_e(host)}</a>',
             )
         )
     contact_html = "".join(
-        f'<div style="margin-top:2px;font-family:{_FONT};font-size:12px;line-height:18px;">'
+        f'<div style="margin-top:2px;font-size:12px;line-height:18px;">'
         f'<span style="font-weight:700;color:{brand.primary};">{_e(label)}:</span> '
         f'<span style="color:{_MUTED};">{value}</span></div>'
         for label, value in rows
@@ -422,7 +422,7 @@ def _signature_html(brand: Brand, signature: Signature | None) -> str:
         f'<table role="presentation" width="100%" cellpadding="0" cellspacing="0" '
         f'style="margin-top:14px;border-top:1px solid {_BORDER};">'
         '<tr><td style="padding-top:14px;">'
-        f'<div style="font-family:{_FONT};font-size:12px;line-height:18px;color:{_MUTED};'
+        f'<div style="font-size:12px;line-height:18px;color:{_MUTED};'
         'margin-bottom:6px;">Best regards,</div>'
         '<table role="presentation" cellpadding="0" cellspacing="0"><tr>'
         f'<td width="34" valign="top" style="padding-right:10px;">'
@@ -430,9 +430,9 @@ def _signature_html(brand: Brand, signature: Signature | None) -> str:
         '<td valign="top">'
         # Who signed it, in the workspace's own colour and set apart the way a
         # signed-off name in a real signature block is - not just bold body text.
-        f'<div style="font-family:{_FONT};font-size:14px;line-height:19px;font-weight:700;'
+        f'<div style="font-size:14px;line-height:19px;font-weight:700;'
         f'letter-spacing:0.01em;color:{brand.primary};">{_e(signature.name)}</div>'
-        f'<div style="margin-top:1px;font-family:{_FONT};font-size:12px;line-height:18px;'
+        f'<div style="margin-top:1px;font-size:12px;line-height:18px;'
         f'font-weight:600;color:{_TEXT};">{_e(signature.title)}</div>'
         f"{contact_html}"
         "</td></tr></table>"
