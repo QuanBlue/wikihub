@@ -1,4 +1,5 @@
 import { apiBaseUrl } from "@/lib/env";
+import { notifySessionAuthFailure } from "@/lib/session-expiry";
 import type { ChatStreamEvent } from "@/types/api";
 
 export type StreamEnvelope =
@@ -158,6 +159,7 @@ export function connectMessagesStream(
       isLeader = false;
       closeSource();
       clearLeaderIfOwner(tabId);
+      void notifySessionAuthFailure({ path: "/api/v1/messages/stream" });
     });
 
     es.onerror = () => {

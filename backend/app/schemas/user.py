@@ -347,6 +347,9 @@ class MeRead(UserRead):
     """
 
     impersonator: UserRead | None = None
+    #: Current access token expiry so browsers can schedule session checks
+    #: without polling ``/auth/sessions``.
+    session_expires_at: datetime | None = None
 
 
 class UserCreate(BaseModel):

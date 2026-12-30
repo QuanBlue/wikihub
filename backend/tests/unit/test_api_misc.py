@@ -7,6 +7,7 @@ from unittest.mock import AsyncMock, Mock
 
 import pytest
 from fastapi import Request, Response
+from httpx import AsyncClient
 
 from app.api.v1 import (
     attachments,
@@ -97,14 +98,43 @@ async def test_auth_route_wrappers(monkeypatch: pytest.MonkeyPatch) -> None:
     await auth.logout(signed_in, response, session)
     revoke.assert_awaited_once_with(user_id=user.id, token_jti="session-id")
     await auth.renew(response, user, None, session, request, client)
-    me = await auth.me(user, None, session)
+    me = await auth.me(request, user, None, session)
     assert me.id == user.id
+    assert me.session_expires_at is None
     impersonated = await auth.start_impersonation(
         SimpleNamespace(user_id=user.id), response, service, session, client
     )
     assert impersonated.user.id == user.id
     ended = await auth.stop_impersonation(response, request, service, session, client)
     assert ended.user.id == user.id
+
+
+@pytest.mark.parametrize("credentials", ["cookie", "bearer", "both"])
+async def test_me_returns_current_token_expiry(
+    client: AsyncClient, monkeypatch: pytest.MonkeyPatch, credentials: str
+) -> None:
+    user = _user()
+    require_active = AsyncMock()
+    monkeypatch.setattr(auth.SessionService, "require_active", require_active)
+    monkeypatch.setattr(auth.AuthService, "get_active_user", AsyncMock(return_value=user))
+
+    token, _ = auth.create_access_token(str(user.id), expires_in=600)
+    headers = {}
+    if credentials == "cookie":
+        client.cookies.set(auth.ACCESS_COOKIE_NAME, token)
+    else:
+        headers["Authorization"] = f"Bearer {token}"
+        if credentials == "both":
+            # A bearer token takes precedence over a cookie with a different expiry.
+            other_token, _ = auth.create_access_token(str(user.id), expires_in=1200)
+            client.cookies.set(auth.ACCESS_COOKIE_NAME, other_token)
+
+    response = await client.get("/api/v1/auth/me", headers=headers)
+
+    assert response.status_code == 200
+    identity = auth.decode_token_identity(token)
+    require_active.assert_awaited_once_with(user_id=user.id, token_jti=identity.jti)
+    assert datetime.fromisoformat(response.json()["session_expires_at"]) == identity.expires_at
 
 
 @pytest.mark.asyncio
@@ -206,6 +236,7 @@ async def test_storage_attachment_backup_and_settings_wrappers(
         response.media_type == "text/plain"
         and "attachment" in response.headers["content-disposition"]
     )
+    assert [chunk async for chunk in response.body_iterator] == [b"hello"]
 
     document = SimpleNamespace(model_dump_json=lambda indent=2: "{}")
     backup_service = Mock()

@@ -1,5 +1,6 @@
 "use client";
 
+import { useQueryClient } from "@tanstack/react-query";
 import {
   BookOpen,
   Bug,
@@ -32,6 +33,7 @@ import { ReportIssueDialog } from "@/components/issues/report-issue-dialog";
 import { SwitchAccountMenu } from "@/components/layout/switch-account-dialog";
 import { api } from "@/lib/api-client";
 import { useTranslation } from "@/lib/i18n/context";
+import { broadcastSessionEvent } from "@/lib/session-expiry";
 import { clearWelcomeSessionState } from "@/lib/welcome-session";
 import { cn } from "@/lib/utils";
 import type { Me, User } from "@/types/api";
@@ -45,6 +47,7 @@ import type { Me, User } from "@/types/api";
  */
 export function UserMenu({ user }: { user: Me }) {
   const router = useRouter();
+  const queryClient = useQueryClient();
   const [pending, setPending] = useState(false);
   const [open, setOpen] = useState(false);
   const [reportOpen, setReportOpen] = useState(false);
@@ -70,7 +73,9 @@ export function UserMenu({ user }: { user: Me }) {
     try {
       // Clears the httpOnly cookie server-side; the client cannot delete it.
       await api.post<void>("/api/v1/auth/logout");
+      broadcastSessionEvent("logged_out");
       clearWelcomeSessionState();
+      queryClient.clear();
       router.replace("/login");
       router.refresh();
     } catch (error) {

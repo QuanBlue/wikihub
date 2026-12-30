@@ -126,6 +126,11 @@ vi.mock("@/components/layout/mail-summary-provider", () => ({
 vi.mock("@/components/navigation-loading", () => ({ NavigationLoading: () => <i>nav-loading</i> }));
 vi.mock("@/components/ui/toaster", () => ({ Toaster: () => <i>toaster</i> }));
 vi.mock("@/components/ui/scroll-to-top", () => ({ ScrollToTop: () => <i>scroll-top</i> }));
+vi.mock("@/components/auth/session-monitor", () => ({
+  SessionMonitor: ({ sessionExpiresAt }: { sessionExpiresAt: string | null }) => (
+    <i data-testid="session-monitor">{sessionExpiresAt}</i>
+  ),
+}));
 vi.mock("@/components/layout/activity-heartbeat", () => ({
   ActivityHeartbeat: () => <i>heartbeat</i>,
 }));
@@ -368,7 +373,9 @@ describe("AppShell", () => {
 
   it("shows the impersonation banner", async () => {
     const real = { username: "root" } as unknown as Me["impersonator"];
-    await renderShell(user({ impersonator: real } as Partial<Me>));
+    const expiry = "2030-11-12T12:30:00Z";
+    await renderShell(user({ impersonator: real, session_expires_at: expiry }));
+    expect(screen.getByTestId("session-monitor")).toHaveTextContent(expiry);
     expect(screen.getByRole("status")).toHaveTextContent("root");
     // Time spent acting as someone is not that person's activity.
     expect(screen.queryByText("heartbeat")).not.toBeInTheDocument();

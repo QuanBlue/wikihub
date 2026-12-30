@@ -37,6 +37,7 @@ import { cn } from "@/lib/utils";
 import { aiStatus, resetAiStatus } from "@/lib/ai-summary";
 import { api } from "@/lib/api-client";
 import { useTranslation } from "@/lib/i18n/context";
+import { notifySessionAuthFailure } from "@/lib/session-expiry";
 import type { DocumentImportJob, InstanceInfo, WikiPage } from "@/types/api";
 import { DocumentImportProgress } from "@/components/pages/document-import-progress";
 
@@ -367,10 +368,8 @@ export function ImportPagesDialog({
       const job = await new Promise<DocumentImportJob>((resolve, reject) => {
         const request = new XMLHttpRequest();
         requestRef.current = request;
-        request.open(
-          "POST",
-          `/api/v1/spaces/${encodeURIComponent(spaceKey)}/document-imports`,
-        );
+        const path = `/api/v1/spaces/${encodeURIComponent(spaceKey)}/document-imports`;
+        request.open("POST", path);
         request.withCredentials = true;
         request.setRequestHeader("Accept", "application/json");
         request.upload.onprogress = (progress) => {
@@ -387,6 +386,7 @@ export function ImportPagesDialog({
             }
             return;
           }
+          if (request.status === 401) void notifySessionAuthFailure({ path });
           let message: unknown = t("importDialog.startFailed");
           let errorCode: string | undefined;
           let conflictNames: string[] = [];

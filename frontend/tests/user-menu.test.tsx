@@ -1,3 +1,4 @@
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { fireEvent, render, screen, waitFor } from "@testing-library/react";
 import userEvent from "@testing-library/user-event";
 import { beforeEach, describe, expect, it, vi } from "vitest";
@@ -75,6 +76,16 @@ function makeUser(overrides: Partial<Me> = {}): Me {
 
 const trigger = (name: string) => screen.getByRole("button", { name: new RegExp(name) });
 
+function renderMenu(user = makeUser()) {
+  const client = new QueryClient();
+  const view = render(
+    <QueryClientProvider client={client}>
+      <UserMenu user={user} />
+    </QueryClientProvider>,
+  );
+  return { ...view, client };
+}
+
 beforeEach(() => {
   vi.clearAllMocks();
   mocked.post.mockResolvedValue(undefined);
@@ -82,20 +93,20 @@ beforeEach(() => {
 
 describe("UserMenu", () => {
   it("shows initials, falling back to the username, then to a question mark", () => {
-    const first = render(<UserMenu user={makeUser()} />);
+    const first = renderMenu();
     expect(screen.getByText("AL")).toBeInTheDocument();
     first.unmount();
 
-    const second = render(<UserMenu user={makeUser({ full_name: "", username: "bob" })} />);
+    const second = renderMenu(makeUser({ full_name: "", username: "bob" }));
     expect(screen.getByText("B")).toBeInTheDocument();
     second.unmount();
 
-    render(<UserMenu user={makeUser({ full_name: " ", username: " " })} />);
+    renderMenu(makeUser({ full_name: " ", username: " " }));
     expect(screen.getByText("?")).toBeInTheDocument();
   });
 
   it("uses the avatar image instead of initials when there is one", () => {
-    render(<UserMenu user={makeUser({ avatar_url: "/me.png" })} />);
+    renderMenu(makeUser({ avatar_url: "/me.png" }));
     expect(screen.queryByText("AL")).not.toBeInTheDocument();
     const avatar = document.querySelector<HTMLElement>("span[aria-hidden][style]")!;
     expect(avatar.style.backgroundImage).toContain("/me.png");
@@ -103,7 +114,7 @@ describe("UserMenu", () => {
 
   it("carries the Help link the top bar drops on a narrow phone", async () => {
     const actor = userEvent.setup();
-    render(<UserMenu user={makeUser()} />);
+    renderMenu();
     await actor.click(trigger("Ann Lee"));
     const help = screen.getByRole("menuitem", { name: /help/i });
     expect(help).toHaveAttribute("href", "/help");
@@ -113,18 +124,16 @@ describe("UserMenu", () => {
 
   it("lets only a non-impersonating administrator switch accounts", async () => {
     const actor = userEvent.setup();
-    const first = render(<UserMenu user={makeUser({ is_superuser: true })} />);
+    const first = renderMenu(makeUser({ is_superuser: true }));
     await actor.click(trigger("Ann Lee"));
     expect(screen.getByTestId("can-switch")).toHaveTextContent("true");
     first.unmount();
 
-    render(
-      <UserMenu
-        user={makeUser({
-          is_superuser: true,
-          impersonator: { username: "root" },
-        } as Partial<Me>)}
-      />,
+    renderMenu(
+      makeUser({
+        is_superuser: true,
+        impersonator: { username: "root" },
+      } as Partial<Me>),
     );
     await actor.click(trigger("Ann Lee"));
     expect(screen.getByTestId("can-switch")).toHaveTextContent("false");
@@ -133,7 +142,7 @@ describe("UserMenu", () => {
 
   it("links to the account and issues pages, and closes after switching", async () => {
     const actor = userEvent.setup();
-    render(<UserMenu user={makeUser()} />);
+    renderMenu();
     await actor.click(trigger("Ann Lee"));
     expect(screen.getByRole("menuitem", { name: /^Account$/ })).toHaveAttribute("href", "/account");
     expect(screen.getByRole("menuitem", { name: /My issues/ })).toHaveAttribute("href", "/issues");
@@ -144,7 +153,7 @@ describe("UserMenu", () => {
 
   it("opens the report dialog", async () => {
     const actor = userEvent.setup();
-    render(<UserMenu user={makeUser()} />);
+    renderMenu();
     await actor.click(trigger("Ann Lee"));
     await actor.click(screen.getByRole("menuitem", { name: /Report/ }));
     expect(await screen.findByRole("dialog", { name: "report issue" })).toBeInTheDocument();
@@ -152,7 +161,7 @@ describe("UserMenu", () => {
 
   it("keeps the menu open for clicks inside the account switcher popup", async () => {
     const actor = userEvent.setup();
-    render(<UserMenu user={makeUser()} />);
+    renderMenu();
     await actor.click(trigger("Ann Lee"));
 
     const popup = document.createElement("div");
@@ -171,13 +180,16 @@ describe("UserMenu", () => {
     window.localStorage.setItem("wikihub:chat-width", "500");
     window.sessionStorage.setItem("wikihub:welcome-skipped:ann:phoenix", "1");
     const actor = userEvent.setup();
-    render(<UserMenu user={makeUser()} />);
+    const { client } = renderMenu();
+    client.setQueryData(["private"], "cached");
     await actor.click(trigger("Ann Lee"));
     await actor.click(screen.getByRole("menuitem", { name: /Sign out/ }));
 
     await waitFor(() => expect(replace).toHaveBeenCalledWith("/login"));
     expect(mocked.post).toHaveBeenCalledWith("/api/v1/auth/logout");
+    expect(JSON.parse(localStorage.getItem("wikihub:auth-session-event")!)).toMatchObject({ type: "logged_out" });
     expect(refresh).toHaveBeenCalled();
+    expect(client.getQueryData(["private"])).toBeUndefined();
     expect(window.sessionStorage.getItem("wikihub:welcome-skipped:ann:phoenix")).toBeNull();
     // The person's chats stay in this browser for when they sign in again, as a preference does.
     expect(window.localStorage.getItem("wikihub:chat:v2:u-1:index")).toBe("{}");
@@ -189,12 +201,15 @@ describe("UserMenu", () => {
     mocked.post.mockRejectedValueOnce(new ApiError(500, "x", "Server down."));
     window.localStorage.setItem("wikihub:chat:v2:u-1:index", "{}");
     const actor = userEvent.setup();
-    render(<UserMenu user={makeUser()} />);
+    const { client } = renderMenu();
+    client.setQueryData(["private"], "cached");
     await actor.click(trigger("Ann Lee"));
     await actor.click(screen.getByRole("menuitem", { name: /Sign out/ }));
 
     await waitFor(() => expect(toastError).toHaveBeenCalled());
     expect(replace).not.toHaveBeenCalled();
+    expect(client.getQueryData(["private"])).toBe("cached");
+    expect(localStorage.getItem("wikihub:auth-session-event")).toBeNull();
     // Still signed in, so the conversation stays.
     expect(window.localStorage.getItem("wikihub:chat:v2:u-1:index")).toBe("{}");
     window.localStorage.clear();
@@ -210,7 +225,7 @@ describe("UserMenu", () => {
       status_text: "Coding",
       status_expires_at: new Date(Date.now() + 3600000).toISOString(),
     });
-    render(<UserMenu user={userWithStatus} />);
+    renderMenu(userWithStatus);
     await actor.click(trigger("Ann Lee"));
     expect(screen.getAllByText("🚀").length).toBeGreaterThanOrEqual(1);
     expect(screen.getByText("Update status")).toBeInTheDocument();
@@ -223,7 +238,7 @@ describe("UserMenu", () => {
 
   it("opens status dialog from menu item when user has no status", async () => {
     const actor = userEvent.setup();
-    render(<UserMenu user={makeUser({ status_emoji: "", status_text: "" })} />);
+    renderMenu(makeUser({ status_emoji: "", status_text: "" }));
     await actor.click(trigger("Ann Lee"));
     const setStatusItem = screen.getByRole("menuitem", { name: /Set status/i });
     await actor.click(setStatusItem);

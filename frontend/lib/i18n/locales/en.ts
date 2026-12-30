@@ -698,6 +698,10 @@ export const en = {
     download: "Download .txt",
   },
 
+  login: {
+    sessionExpiredNotice: "Your session has expired. Please sign in again.",
+  },
+
   auth: {
     usernameLabel: "Username or e-mail",
     passwordLabel: "Password",

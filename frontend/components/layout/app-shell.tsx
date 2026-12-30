@@ -1,3 +1,4 @@
+import { SessionMonitor } from "@/components/auth/session-monitor";
 import { ChatWidget } from "@/components/chat/chat-widget";
 import { ActivityHeartbeat } from "@/components/layout/activity-heartbeat";
 import { AppMain } from "@/components/layout/app-main";
@@ -103,6 +104,7 @@ export async function AppShell({
             : "bg-background min-h-screen"
         }
       >
+        <SessionMonitor sessionExpiresAt={user.session_expires_at ?? null} />
         <SeasonalAmbientLayer />
         <TopBar siteName={siteName} user={user} />
         {hideSidebar ? null : (

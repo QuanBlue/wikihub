@@ -1,5 +1,5 @@
 /**
- * Route guard: everything requires a session except the login page itself.
+ * Route guard: everything requires a session except the public routes.
  *
  * This is a *cheap* check — it only asks whether a session cookie is present,
  * never whether it is valid. Verifying the token here would mean an API round
@@ -17,16 +17,9 @@
 import { NextResponse, type NextRequest } from "next/server";
 
 import { buildContentSecurityPolicy } from "@/lib/csp";
+import { buildLoginRedirectUrl, isPublicPath } from "@/lib/public-paths";
 
 const ACCESS_COOKIE_NAME = "wikihub_access";
-
-/**
- * Routes reachable without a session.
- *
- * "/share" is the external read-only document viewer reachable with a
- * public share token, with optional password protection.
- */
-const PUBLIC_PATHS = ["/login", "/print", "/contact-admin", "/share", "/privacy"];
 
 /** API requests must reach the backend, including unauthenticated login calls. */
 export function isApiRequestPath(pathname: string): boolean {
@@ -73,18 +66,10 @@ export function middleware(request: NextRequest) {
   }
 
   const hasSession = Boolean(request.cookies.get(ACCESS_COOKIE_NAME)?.value);
-  const isPublic = PUBLIC_PATHS.some(
-    (path) => pathname === path || pathname.startsWith(`${path}/`),
-  );
-
-  if (!hasSession && !isPublic) {
-    const loginUrl = new URL("/login", request.url);
-    // Preserve where the user was heading so login can return them there.
-    const target = `${pathname}${search}`;
-    if (target && target !== "/") {
-      loginUrl.searchParams.set("next", target);
-    }
-    return NextResponse.redirect(loginUrl);
+  if (!hasSession && !isPublicPath(pathname)) {
+    return NextResponse.redirect(
+      new URL(buildLoginRedirectUrl(pathname, search), request.url),
+    );
   }
 
   return pageWithCsp(request);

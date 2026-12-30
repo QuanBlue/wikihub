@@ -8,6 +8,12 @@
  */
 
 import { apiBaseUrl } from "./env";
+import {
+  notifySessionAuthFailure,
+  notifySessionRenewed,
+  sameOriginPath,
+  shouldTriggerSessionCheck,
+} from "@/lib/session-expiry";
 
 export interface ApiErrorBody {
   error: {
@@ -53,6 +59,7 @@ export interface RequestOptions extends Omit<RequestInit, "body"> {
   query?: Record<string, string | number | boolean | undefined | null>;
   /** Access token to send as a Bearer credential. */
   token?: string | null;
+  skipSessionCheck?: boolean;
 }
 
 function buildUrl(path: string, query?: RequestOptions["query"]): string {
@@ -72,7 +79,15 @@ function buildUrl(path: string, query?: RequestOptions["query"]): string {
 
 export async function apiFetch<T>(
   path: string,
-  { body, rawBody, query, token, headers, ...init }: RequestOptions = {},
+  {
+    body,
+    rawBody,
+    query,
+    token,
+    headers,
+    skipSessionCheck,
+    ...init
+  }: RequestOptions = {},
 ): Promise<T> {
   const requestHeaders = new Headers(headers);
   requestHeaders.set("Accept", "application/json");
@@ -99,6 +114,25 @@ export async function apiFetch<T>(
       { cause: String(cause) },
       null,
     );
+  }
+
+  if (
+    response.status === 401 &&
+    shouldTriggerSessionCheck(path, {
+      token,
+      headers,
+      credentials: init.credentials,
+      skipSessionCheck,
+    })
+  ) {
+    void notifySessionAuthFailure({ path });
+  }
+  if (
+    response.ok &&
+    init.method?.toUpperCase() === "POST" &&
+    sameOriginPath(path) === "/api/v1/auth/renew"
+  ) {
+    notifySessionRenewed();
   }
 
   if (response.status === 204) {

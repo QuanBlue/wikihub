@@ -425,6 +425,7 @@ export interface UserGroupMembership {
  * banner cannot be dismissed by tampering with anything the client holds.
  */
 export interface Me extends User {
+  session_expires_at?: string | null;
   impersonator: User | null;
 }
 

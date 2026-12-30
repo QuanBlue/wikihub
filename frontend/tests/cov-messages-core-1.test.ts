@@ -1,3 +1,4 @@
+import * as session from "@/lib/session-expiry";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import {
@@ -879,7 +880,9 @@ describe("lib/messages/stream.ts", () => {
     const es = FakeEventSource.instances.at(-1)!;
     expect(es.closed).toBe(false);
 
+    const notify = vi.spyOn(session, "notifySessionAuthFailure");
     es.emit("auth_revoked", JSON.stringify({ type: "auth_revoked" }));
+    expect(notify).toHaveBeenCalledWith({ path: "/api/v1/messages/stream" });
     expect(es.closed).toBe(true);
 
     // Even if timers advance or leader storage clears, stream stays permanently closed

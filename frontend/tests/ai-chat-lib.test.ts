@@ -1,3 +1,4 @@
+import * as session from "@/lib/session-expiry";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import type { AnswerResult } from "@/lib/ai-answer";
@@ -77,6 +78,17 @@ describe("parseEvents", () => {
 
     expect(events).toEqual([{ type: "delta", text: "x" }]);
   });
+});
+
+it("reports cookie failures from both AI streams while retaining chat errors", async () => {
+  const notify = vi.spyOn(session, "notifySessionAuthFailure");
+  vi.stubGlobal("fetch", vi.fn(async () => new Response(null, { status: 401 })));
+  await expect(streamChat([{ role: "user", content: "q" }])).rejects.toMatchObject({ failure: "error" });
+  await expect(executePlan([], { lang: "en" })).rejects.toMatchObject({ failure: "error" });
+  expect(notify.mock.calls).toEqual([
+    [{ path: "/api/v1/ai/chat" }],
+    [{ path: "/api/v1/ai/chat/execute" }],
+  ]);
 });
 
 describe("streamChat", () => {

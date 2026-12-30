@@ -1,6 +1,7 @@
 import { api, ApiError } from "@/lib/api-client";
 import { CHAT_PREFIX, chatKey, sealedStorage } from "@/lib/chat-vault";
 import { apiBaseUrl } from "@/lib/env";
+import { notifySessionAuthFailure } from "@/lib/session-expiry";
 import type {
   AnswerAction,
   AnswerPlan,
@@ -393,6 +394,7 @@ export async function streamChat(
     }
 
     if (!response.ok) {
+      if (response.status === 401) void notifySessionAuthFailure({ path: "/api/v1/ai/chat" });
       // A refusal before the stream starts (not signed in, quota, AI off, a file expired).
       throw await refusalOf(response);
     }
@@ -501,6 +503,7 @@ export async function executePlan(
       throw new ChatStreamError(timedOut ? "timeout" : "error");
     }
     if (!response.ok || !response.body) {
+      if (response.status === 401) void notifySessionAuthFailure({ path: "/api/v1/ai/chat/execute" });
       throw new ChatStreamError(failureOf(response.status));
     }
     const reader = response.body.getReader();

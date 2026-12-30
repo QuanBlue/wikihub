@@ -8,6 +8,7 @@ import {
   Check,
   ChevronRight,
   Copy,
+  Info,
   KeyRound,
   Loader2,
   Lock,
@@ -29,6 +30,7 @@ import { OtpCodeInput } from "@/components/ui/otp-code-input";
 import { PasswordInput } from "@/components/ui/password-input";
 import { api, ApiError } from "@/lib/api-client";
 import { useTranslation } from "@/lib/i18n/context";
+import { sanitizeNextPath } from "@/lib/public-paths";
 import { generateQrSvg } from "@/lib/qr-svg";
 import {
   confirmTwoFactor,
@@ -47,6 +49,7 @@ type LoginStep = "credentials" | "verify" | "forced-setup" | "forced-recovery";
 export function LoginForm({ siteName = "WikiHub" }: { siteName?: string }) {
   const router = useRouter();
   const searchParams = useSearchParams();
+  const sessionExpired = searchParams.get("reason") === "session_expired";
   const { t } = useTranslation();
 
   const [step, setStep] = useState<LoginStep>("credentials");
@@ -94,29 +97,12 @@ export function LoginForm({ siteName = "WikiHub" }: { siteName?: string }) {
     }
   }, [otpauthUri]);
 
-  /**
-   * Only same-origin relative paths are honoured, so a crafted
-   * `?next=https://evil.example` cannot turn the login page into an open
-   * redirect.
-   */
-  function safeNextPath(): string {
-    const next = searchParams.get("next");
-    if (!next || !next.startsWith("/")) return "/";
-    // Resolved the way the browser will: it reads "/\\host" and "/<tab>/host" as
-    // another site too, which a check on the text alone misses.
-    try {
-      const url = new URL(next, window.location.origin);
-      if (url.origin !== window.location.origin) return "/";
-      return `${url.pathname}${url.search}${url.hash}`;
-    } catch {
-      return "/";
-    }
-  }
-
   function completeSignIn() {
     // `refresh` re-runs the server components so the shell renders with the
     // new session instead of the signed-out cache.
-    router.replace(safeNextPath());
+    router.replace(
+      sanitizeNextPath(searchParams.get("next"), window.location.origin),
+    );
     router.refresh();
   }
 
@@ -273,7 +259,7 @@ export function LoginForm({ siteName = "WikiHub" }: { siteName?: string }) {
     setTotpCode("");
     setError(null);
     setErrorCode(null);
-    if (nextMethod === "email" && !emailOtpSent && !emailOtpSending && resendCooldown === 0) {
+    if (nextMethod === "email" && !emailOtpSent && resendCooldown === 0) {
       void requestEmailOtp();
     }
   }
@@ -793,6 +779,14 @@ export function LoginForm({ siteName = "WikiHub" }: { siteName?: string }) {
               <AlertCircle className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
             )}
             <span className="leading-snug">{error}</span>
+          </div>
+        ) : sessionExpired ? (
+          <div
+            role="status"
+            className="border-info/30 bg-info-bg text-info flex items-start gap-2.5 rounded-lg border px-3 py-2 text-xs sm:text-sm"
+          >
+            <Info className="mt-0.5 size-4 shrink-0" aria-hidden="true" />
+            <span className="leading-snug">{t("login.sessionExpiredNotice")}</span>
           </div>
         ) : null}
 

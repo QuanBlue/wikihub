@@ -1,6 +1,7 @@
 import { afterEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError, api, apiFetch } from "@/lib/api-client";
+import { registerSessionExpiryMonitor } from "@/lib/session-expiry";
 
 function mockFetch(response: Response) {
   const spy = vi.fn().mockResolvedValue(response);
@@ -119,5 +120,47 @@ describe("the address of a request", () => {
     await apiFetch("api/v1/meta");
 
     expect(String(spy.mock.calls[0][0])).toBe(`${window.location.origin}/api/v1/meta`);
+  });
+});
+
+describe("session signals", () => {
+  it("preserves ApiError and checks only eligible requests", async () => {
+    const onExpired = vi.fn();
+    const stop = registerSessionExpiryMonitor({ onExpired });
+    const request = vi.fn(async () => jsonResponse({}, 401));
+    vi.stubGlobal("fetch", request);
+    try {
+      for (const options of [
+        { skipSessionCheck: true }, { token: "token" }, { headers: { Authorization: "Basic foo" } }, { credentials: "omit" as const },
+      ]) {
+        expect((await expectApiError(api.get("/api/v1/auth/me", options))).status).toBe(401);
+      }
+      expect(request.mock.calls[0]).toEqual([expect.any(String), expect.not.objectContaining({ skipSessionCheck: true })]);
+      expect(onExpired).not.toHaveBeenCalled();
+      expect((await expectApiError(api.get("/api/v1/auth/me"))).status).toBe(401);
+      expect(onExpired).toHaveBeenCalledOnce();
+      expect(request).toHaveBeenCalledTimes(6);
+      expect(request).toHaveBeenLastCalledWith(
+        "/api/v1/auth/me",
+        expect.objectContaining({ cache: "no-store", credentials: "include" }),
+      );
+    } finally {
+      stop();
+      localStorage.clear();
+    }
+  });
+
+  it("broadcasts only successful renewal POSTs, including a bodyless response", async () => {
+    const key = "wikihub:auth-session-event";
+    mockFetch(new Response(null, { status: 204 }));
+    await api.get("/api/v1/auth/renew");
+    await api.post("/api/v1/auth/login");
+    mockFetch(jsonResponse({}, 401));
+    await expectApiError(api.post("/api/v1/auth/renew"));
+    expect(localStorage.getItem(key)).toBeNull();
+    mockFetch(new Response(null, { status: 204 }));
+    await apiFetch("/api/v1/auth/renew?force=1", { method: "post" });
+    expect(JSON.parse(localStorage.getItem(key)!)).toMatchObject({ type: "session_renewed" });
+    localStorage.removeItem(key);
   });
 });

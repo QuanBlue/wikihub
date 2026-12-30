@@ -1,3 +1,4 @@
+import * as session from "@/lib/session-expiry";
 import {
   act,
   fireEvent,
@@ -170,9 +171,10 @@ describe("ImportPagesDialog", () => {
     stubXHR();
     await openDialog();
     const dialog = screen.getByRole("dialog");
-    expect(
-      within(dialog).getByRole("button", { name: /^import$/i }),
-    ).toBeDisabled();
+    const submit = within(dialog).getByRole("button", { name: /^import$/i });
+    expect(submit).toBeDisabled();
+    fireEvent.submit(submit.closest("form")!);
+    expect(FakeXHR.last).toBeNull();
   });
 
   it("rejects an unsupported file inline, beside the file it means", async () => {
@@ -308,6 +310,10 @@ describe("ImportPagesDialog", () => {
       name: /language to translate/i,
     });
     expect(select).toHaveTextContent("Original language");
+    await user.click(select);
+    await user.click(await screen.findByRole("menuitemradio", { name: "Tiếng Việt" }));
+    await user.click(select);
+    await user.click(await screen.findByRole("menuitemradio", { name: "Original language" }));
     await user.click(screen.getByRole("button", { name: /^import$/i }));
     await waitFor(() => expect(FakeXHR.last).not.toBeNull());
     expect(FakeXHR.last!.body!.get("translate")).toBe("");
@@ -428,6 +434,7 @@ describe("ImportPagesDialog", () => {
       <ImportPagesDialog
         spaceKey="ENG"
         parentPage={{ id: "page-7", title: "Runbooks" }}
+        existingPages={[{ title: "a", parent_id: null }]}
         onStarted={vi.fn()}
       />,
     );
@@ -791,6 +798,33 @@ describe("ImportPagesDialog edge cases", () => {
     await startWith();
 
     await waitFor(() => expect(toast.error).toHaveBeenCalledWith(text));
+  });
+
+  it("handles upload exceptions even without a server error envelope", async () => {
+    stubMeta();
+    stubXHR();
+    vi.spyOn(FakeXHR.prototype, "send")
+      .mockImplementationOnce(() => { throw "disconnected"; })
+      .mockImplementationOnce(() => {
+        throw Object.assign(new Error("duplicate"), { code: "document_import_conflict" });
+      });
+    const user = userEvent.setup();
+    render(<ImportPagesDialog spaceKey="ENG" open trigger={null} onStarted={vi.fn()} />);
+    await choose([file("guide.docx")]);
+    const submit = screen.getByRole("button", { name: /^import$/i });
+    await user.click(submit);
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("The import could not be started."));
+    await user.click(submit);
+    expect(await screen.findByRole("heading", { name: "Page already exists" })).toBeInTheDocument();
+  });
+
+  it("checks the session and still reports the upload refusal", async () => {
+    const notify = vi.spyOn(session, "notifySessionAuthFailure");
+    stubMeta();
+    stubXHR({ status: 401, body: { detail: "Unauthorized" } });
+    await startWith();
+    await waitFor(() => expect(toast.error).toHaveBeenCalledWith("Unauthorized"));
+    expect(notify).toHaveBeenCalledWith({ path: "/api/v1/spaces/ENG/document-imports" });
   });
 
   it("falls back to a general message when the refusal is not JSON", async () => {

@@ -4,6 +4,7 @@ import * as awarenessProtocol from "y-protocols/awareness";
 import * as syncProtocol from "y-protocols/sync";
 import type * as Y from "yjs";
 import { apiBaseUrl } from "@/lib/env";
+import { notifySessionAuthFailure } from "@/lib/session-expiry";
 import type {
   CollabConnectionStatus,
   CollabPeerDiscardedEvent,
@@ -236,6 +237,9 @@ export class WikiHubCollabProvider {
         this.setStatus("disconnected");
         return;
       }
+      if (event.code === 4401) {
+        void notifySessionAuthFailure({ path: "/api/v1/collab" });
+      }
       const terminalReason = TERMINAL_CLOSE_CODES.get(event.code);
       if (this.revoked || terminalReason !== undefined) {
         if (!this.revoked) {
@@ -356,9 +360,11 @@ export class WikiHubCollabProvider {
     if (type === "revoked") {
       this.revoked = true;
       this.setStatus("revoked");
-      this.options.onRevoked?.(
-        String(msg.reason || "permission_revoked") as CollabRevokedReason,
-      );
+      const reason = String(msg.reason || "permission_revoked");
+      if (["session_expired", "invalid_token", "authentication_required"].includes(reason)) {
+        void notifySessionAuthFailure({ path: "/api/v1/collab" });
+      }
+      this.options.onRevoked?.(reason);
     }
   }
 

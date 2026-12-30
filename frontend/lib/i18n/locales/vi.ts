@@ -612,6 +612,9 @@ export const vi: Dictionary = {
     "copyFailed": "Không sao chép được log.",
     "download": "Tải .txt"
   },
+  "login": {
+    "sessionExpiredNotice": "Phiên đăng nhập đã hết hạn. Vui lòng đăng nhập lại."
+  },
   "auth": {
     "usernameLabel": "Tên đăng nhập hoặc email",
     "passwordLabel": "Mật khẩu",

@@ -7,6 +7,7 @@
  * API's real error message.
  */
 import { ApiError, type ApiErrorBody } from "@/lib/api-client";
+import { notifySessionAuthFailure, shouldTriggerSessionCheck } from "@/lib/session-expiry";
 
 function filenameFrom(disposition: string | null, fallback: string): string {
   if (!disposition) return fallback;
@@ -32,6 +33,9 @@ export async function downloadFile(url: string, fallbackName: string): Promise<v
     });
   }
   if (!response.ok) {
+    if (response.status === 401 && shouldTriggerSessionCheck(url)) {
+      void notifySessionAuthFailure({ path: url });
+    }
     const payload = (await response.json().catch(() => null)) as ApiErrorBody | null;
     const envelope = payload?.error;
     throw new ApiError(

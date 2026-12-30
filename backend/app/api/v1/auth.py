@@ -298,13 +298,17 @@ async def renew(
 
 
 @router.get("/me", response_model=MeRead, summary="The authenticated user")
-async def me(user: CurrentUser, impersonator: Impersonator, session: DbSession) -> MeRead:
+async def me(
+    request: Request, user: CurrentUser, impersonator: Impersonator, session: DbSession
+) -> MeRead:
+    token = _extract_token(request)
     global_permissions = await PermissionService(session).global_permissions(user)
     return MeRead(
         **UserRead.model_validate(user)
         .model_copy(update={"global_permissions": global_permissions})
         .model_dump(),
         impersonator=UserRead.model_validate(impersonator) if impersonator else None,
+        session_expires_at=decode_token_identity(token).expires_at if token else None,
     )
 
 

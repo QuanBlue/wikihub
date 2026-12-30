@@ -1,3 +1,4 @@
+import * as session from "@/lib/session-expiry";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 
 import { ApiError } from "@/lib/api-client";
@@ -57,6 +58,15 @@ describe("downloadFile", () => {
     fetchMock.mockResolvedValueOnce(fileResponse(null));
     await downloadFile("/x", "none.html");
     expect(clicked?.download).toBe("none.html");
+  });
+
+  it("only reports 401s from protected same-origin API downloads", async () => {
+    const notify = vi.spyOn(session, "notifySessionAuthFailure");
+    fetchMock.mockImplementation(async () => new Response(null, { status: 401 }));
+    for (const url of ["/api/v1/files", "/api/v1/public/nas/key", "https://storage.example/file"]) {
+      await expect(downloadFile(url, "file")).rejects.toMatchObject({ status: 401 });
+    }
+    expect(notify.mock.calls).toEqual([[{ path: "/api/v1/files" }]]);
   });
 
   it("raises the API's error envelope", async () => {

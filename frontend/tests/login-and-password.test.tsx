@@ -10,13 +10,14 @@ const m = vi.hoisted(() => ({
   replace: vi.fn(),
   refresh: vi.fn(),
   next: null as string | null,
+  reason: null as string | null,
   toastSuccess: vi.fn(),
   toastError: vi.fn(),
 }));
 
 vi.mock("next/navigation", () => ({
   useRouter: () => ({ replace: m.replace, refresh: m.refresh }),
-  useSearchParams: () => ({ get: (key: string) => (key === "next" ? m.next : null) }),
+  useSearchParams: () => ({ get: (key: string) => (key === "next" ? m.next : m.reason) }),
 }));
 vi.mock("sonner", () => ({ toast: { success: m.toastSuccess, error: m.toastError } }));
 vi.mock("@/lib/api-client", async (importOriginal) => ({
@@ -29,6 +30,7 @@ const mocked = vi.mocked(api);
 beforeEach(() => {
   vi.clearAllMocks();
   m.next = null;
+  m.reason = null;
   mocked.post.mockResolvedValue({});
 });
 
@@ -63,6 +65,7 @@ describe("LoginForm", () => {
     const actor = userEvent.setup();
     for (const [next, expected] of [
       ["/spaces/ENG", "/spaces/ENG"],
+      ["/login?foo=1", "/"],
       ["https://evil.example", "/"],
       ["//evil.example", "/"],
       ["/\\evil.example", "/"],
@@ -81,15 +84,65 @@ describe("LoginForm", () => {
     }
   });
 
-  it("shows the server's message and clears the password", async () => {
+  it("replaces the expiry notice with a credentials error and clears the password", async () => {
+    m.reason = "session_expired";
     mocked.post.mockRejectedValueOnce(new ApiError(401, "invalid_credentials", "Wrong username or password."));
     const actor = userEvent.setup();
     render(<LoginForm />);
+    expect(screen.getByRole("status")).toHaveTextContent("Your session has expired. Please sign in again.");
     await fill(actor);
     await actor.click(screen.getByRole("button", { name: "Sign in" }));
     expect(await screen.findByRole("alert")).toHaveTextContent("Wrong username or password.");
+    expect(screen.queryByRole("status")).toBeNull();
     expect(screen.getByLabelText("Password")).toHaveValue("");
     expect(m.replace).not.toHaveBeenCalled();
+  });
+
+  it("hides the notice during verification and rejects duplicate email sends and incomplete submissions", async () => {
+    m.reason = "session_expired";
+    const actor = userEvent.setup();
+    const send = Promise.withResolvers<unknown>();
+    mocked.post
+      .mockResolvedValueOnce({ requires_2fa: true, challenge_token: "challenge", email_otp_available: true })
+      .mockReturnValueOnce(send.promise)
+      .mockReturnValueOnce(new Promise(() => {}));
+    render(<LoginForm />);
+    await fill(actor);
+    await actor.click(screen.getByRole("button", { name: "Sign in" }));
+    const switchMethod = await screen.findByRole("button", { name: "Send code via email" });
+    expect(screen.queryByRole("status")).toBeNull();
+    fireEvent.submit(switchMethod.closest("form")!);
+    expect(mocked.post).toHaveBeenCalledTimes(1);
+    await actor.click(switchMethod);
+    // Switching back to email while the first send is pending must not send again.
+    await actor.click(screen.getByRole("button", { name: /Use a recovery code/i }));
+    await actor.click(screen.getByRole("button", { name: "Send code via email" }));
+    expect(mocked.post).toHaveBeenCalledTimes(2);
+    send.resolve({ sent: true, masked_email: "a***@example.com", expires_in_seconds: 300, resend_after_seconds: 0 });
+    await screen.findByRole("button", { name: "Resend code" });
+    const input = await screen.findByLabelText(/6-digit email verification code/i);
+    await actor.type(input, "12");
+    await actor.click(screen.getByRole("button", { name: "Resend code" }));
+    expect(screen.getByRole("button", { name: /Sending verification code/ })).toBeDisabled();
+    fireEvent.submit(input.closest("form")!);
+    expect(mocked.post).toHaveBeenCalledTimes(3);
+    expect(m.replace).not.toHaveBeenCalled();
+  });
+
+  it("ignores empty forced setup submissions and missing secrets", async () => {
+    const actor = userEvent.setup();
+    const write = vi.spyOn(navigator.clipboard, "writeText");
+    mocked.post
+      .mockResolvedValueOnce({ requires_2fa: true, requires_2fa_setup: true, challenge_token: "setup" })
+      .mockResolvedValueOnce({ secret: "", otpauth_uri: "" });
+    render(<LoginForm />);
+    await fill(actor);
+    await actor.click(screen.getByRole("button", { name: "Sign in" }));
+    const copy = await screen.findByRole("button", { name: "Copy key" });
+    await actor.click(copy);
+    expect(write).not.toHaveBeenCalled();
+    fireEvent.submit(copy.closest("form")!);
+    expect(mocked.post).toHaveBeenCalledTimes(2);
   });
 
   it("flags a deactivated account differently", async () => {

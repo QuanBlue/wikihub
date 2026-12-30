@@ -1,3 +1,4 @@
+import * as session from "@/lib/session-expiry";
 import { afterEach, beforeEach, describe, expect, it, vi } from "vitest";
 import * as encoding from "lib0/encoding";
 import * as awarenessProtocol from "y-protocols/awareness";
@@ -400,6 +401,34 @@ describe("WikiHubCollabProvider", () => {
     ws.triggerClose(1000);
   });
 
+  it.each(["session_expired", "invalid_token", "authentication_required", "permission_revoked", "4401"])(
+    "checks only session-related revocations (%s) and preserves onRevoked",
+    (reason) => {
+      const notify = vi.spyOn(session, "notifySessionAuthFailure");
+      const onRevoked = vi.fn();
+      const provider = new WikiHubCollabProvider({
+        spaceKey: "ENG",
+        pageSlug: "guide",
+        doc: new Y.Doc(),
+        user: { id: "u", username: "alice", name: "Alice", slot: 1, color: "blue" },
+        onRevoked,
+      });
+      const socket = MockWebSocket.instances[0]!;
+      if (reason === "4401") {
+        socket.triggerClose(4401);
+      } else {
+        const enc = encoding.createEncoder();
+        encoding.writeVarUint(enc, COLLAB_MSG_CONTROL);
+        encoding.writeVarString(enc, JSON.stringify({ type: "revoked", reason }));
+        socket.triggerMessage(encoding.toUint8Array(enc).slice().buffer);
+      }
+      expect(onRevoked).toHaveBeenCalledWith(reason === "4401" ? "session_expired" : reason);
+      if (reason === "permission_revoked") expect(notify).not.toHaveBeenCalled();
+      else expect(notify).toHaveBeenCalledWith({ path: "/api/v1/collab" });
+      provider.destroy();
+    },
+  );
+
   it("reconnects with backoff on transient drop and stops on revocation control or close code", () => {
     const doc = new Y.Doc();
     const revokedReasons: string[] = [];
@@ -421,6 +450,12 @@ describe("WikiHubCollabProvider", () => {
     // Trigger reconnect timer and cover clearing pending timer in connect()
     vi.advanceTimersByTime(500);
     expect(MockWebSocket.instances).toHaveLength(2);
+
+    // Late callbacks from the old socket must never start sync or revoke its replacement.
+    ws1.triggerOpen();
+    ws1.triggerMessage(new ArrayBuffer(0));
+    expect(ws1.sent).toHaveLength(0);
+    expect(revokedReasons).toEqual([]);
 
     // Start another reconnect timer then call connect() explicitly before it fires
     const ws2 = MockWebSocket.instances[1]!;
